@@ -1,13 +1,13 @@
 {
  "status": "ACTIVE",
  "startEquity": 50,
- "lastCheck": "2026-11-28T16:05Z",
+ "lastCheck": "2026-11-28T20:05Z",
  "prices": {
-  "BTC": 59465.4,
-  "ETH": 1650.23,
-  "SOL": 70.65,
-  "HYPE": 62.664,
-  "ZEC": 721.59
+  "BTC": 59321.5,
+  "ETH": 1645.72,
+  "SOL": 70.494,
+  "HYPE": 62.55,
+  "ZEC": 720.48
  },
  "positions": [
   {
@@ -15,7 +15,7 @@
    "side": "short",
    "kind": "trend",
    "entry": 60795.7,
-   "sl": 61931.7,
+   "sl": 61725.0,
    "tp": null,
    "thesis": null,
    "invalidation": null
@@ -25,7 +25,7 @@
    "side": "short",
    "kind": "trend",
    "entry": 1704.93,
-   "sl": 1734.85,
+   "sl": 1730.77,
    "tp": null,
    "thesis": null,
    "invalidation": null
@@ -35,7 +35,7 @@
    "side": "short",
    "kind": "trend",
    "entry": 71.06,
-   "sl": 74.57,
+   "sl": 74.304,
    "tp": null,
    "thesis": null,
    "invalidation": null
@@ -1185,6 +1185,10 @@
   {
    "t": "2026-11-28T16:05Z",
    "v": 48.93
+  },
+  {
+   "t": "2026-11-28T20:05Z",
+   "v": 49.08
   }
  ],
  "trades": [
