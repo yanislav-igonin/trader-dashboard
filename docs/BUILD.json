@@ -5,8 +5,8 @@
     "id": "../../Private/trader-dashboard/app/trader.declare",
     "kind": "file",
     "v": {
-     "hash": "b6e315e08031d039",
-     "size": 24009
+     "hash": "5ddf720cc003a9a0",
+     "size": 36685
     }
    },
    {
@@ -82,6 +82,14 @@
     }
    },
    {
+    "id": "library/wrappinglayout.declare",
+    "kind": "file",
+    "v": {
+     "hash": "007003d433289599",
+     "size": 18087
+    }
+   },
+   {
     "id": "library/appearanceswitch.declare",
     "kind": "file",
     "v": {
@@ -95,14 +103,6 @@
     "v": {
      "hash": "3e0608a931dd429d",
      "size": 5134
-    }
-   },
-   {
-    "id": "library/wrappinglayout.declare",
-    "kind": "file",
-    "v": {
-     "hash": "007003d433289599",
-     "size": 18087
     }
    },
    {
@@ -138,19 +138,27 @@
     }
    },
    {
+    "id": "../../Private/trader-dashboard/app/arena.json",
+    "kind": "file",
+    "v": {
+     "hash": "9ed715719f128736",
+     "size": 6124
+    }
+   },
+   {
     "id": "../../Private/trader-dashboard/app/bots.json",
     "kind": "file",
     "v": {
-     "hash": "3b9b7bf218a73442",
-     "size": 53655
+     "hash": "57a85ba4eccd69c3",
+     "size": 58776
     }
    },
    {
     "id": "../../Private/trader-dashboard/app/data.json",
     "kind": "file",
     "v": {
-     "hash": "0a229adf828d184e",
-     "size": 41007
+     "hash": "41dbc898984c84c4",
+     "size": 43797
     }
    },
    {
@@ -1007,6 +1015,14 @@
     "v": {
      "hash": "645eea67a9b7d575",
      "size": 20231
+    }
+   },
+   {
+    "id": "runtime/dist/time.js",
+    "kind": "file",
+    "v": {
+     "hash": "27c4c177d370519f",
+     "size": 15393
     }
    },
    {

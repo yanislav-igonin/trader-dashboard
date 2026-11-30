@@ -7,6 +7,8 @@ DECLARE="${DECLARE:-$HOME/Documents/Private/declarelang}"
 python3 export.py --check
 python3 export_bots.py --check
 python3 export_bots.py app/bots.json
+python3 export_arena.py --check
+python3 export_arena.py app/arena.json
 python3 export.py
 (cd "$DECLARE" && npx declarec "$OLDPWD/app/trader.declare" -o "$OLDPWD/docs")
 echo trader.h0b0.dev > docs/CNAME

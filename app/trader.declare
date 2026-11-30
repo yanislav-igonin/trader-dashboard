@@ -8,7 +8,9 @@ a timeline of the closed trades and the rules changes, newest first: each change
 row sits where it happened, below the trades made under it.
 
 `data.json` beside this file is written by `../export.py` from the bot's
-`state.json` and `journal.md`; this program only reads it.
+`state.json` and `journal.md`; this program only reads it. Tab two shows the rule-based
+bots (`bots.json`, `../export_bots.py`), tab three the battle royale of evolving paper bots
+(`arena.json`, `../export_arena.py`).
 */
 
 // ── Helpers: formatting, functions of their arguments
@@ -23,6 +25,18 @@ script {
     function when(iso: string): string {
         const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(iso)
         return m ? MONTHS[Number(m[2]) - 1] + " " + Number(m[3]) + ", " + m[4] : iso
+    }
+
+    // milliseconds to the arena's next cut as "5д 3ч 12м"
+    function kindLabel(k: string): string {
+        const names: Record<string, string> = { born: "рождение", died: "смерть", win: "куш", loss: "минус", gen: "поколение", leader: "лидер" }
+        return names[k] ?? k
+    }
+
+    function left(ms: number): string {
+        if (!(ms > 0)) return "идёт отбор"
+        const m = Math.floor(ms / 60000), d = Math.floor(m / 1440)
+        return (d > 0 ? d + "д " : "") + Math.floor((m % 1440) / 60) + "ч " + (m % 60) + "м"
     }
     }
 
@@ -61,6 +75,17 @@ schema BotOpen [ pair: string, side: string, entry: number, stake: number, at: s
 schema Bot [ name: string, exchange: string, mode: string, strategy: string, status: string, start: number, balance: number, pnl: number,
     trades: number, wins: number, winRate: number, open[]: BotOpen, curve[]: Point, version: number, shown: number, feed[]: FeedItem ]
 schema Bots [ bots[]: Bot ]
+
+// arena.json, from ../export_arena.py (auto-trader bots/arena): the battle royale of evolving paper bots
+
+schema ArenaBot [ rank: number, name: string, family: string, coin: string, tf: string, lev: number, dir: string, equity: number,
+    pnlPct: number, trades: number, wins: number, status: string, gen: number, parent: string, genes: string, open: string, color: string ]
+schema ArenaLine [ name: string, color: string, alive: boolean, pts[]: Point ]
+schema ArenaEvent [ at: string, kind: string, text: string ]
+schema Grave [ name: string, family: string, coin: string, tf: string, gen: number, born: string, died: string, days: number,
+    equity: number, cause: string ]
+schema Arena [ gen: number, cut: string, updated: string, started: string, lastCandle: string, trades24h: number, tradesTotal: number,
+    alive: number, bots[]: ArenaBot, lines[]: ArenaLine, feed[]: ArenaEvent, graveyard[]: Grave ]
 schema Walt [ status: string, startEquity: number, lastCheck: string, prices: Prices,
     positions[]: Position, equity[]: Point, trades[]: Trade, changes[]: Change, feed[]: FeedItem ]
 
@@ -156,6 +181,107 @@ class EquityChart [
         d.textAlign = "left"; d.fillText(when(pts[0].t), left, h)
         d.textAlign = "right"; d.fillText(when(last.t), w - right, h)
         }
+    ]
+
+
+// Every arena bot's equity, one line each in its leaderboard colour; the dead faded.
+// Dashed lines at the 25 USDT start and the 5 USDT death line.
+
+class ArenaChart [
+    lines: ArenaLine[] = [],
+    accessibilityRole = image, accessibilityLabel = "Equity of every arena bot over time",
+    draw(d: DrawContext) {
+        const th = provided("theme")
+        const ls = this.lines.filter((l) => l.pts.length >= 2)
+        if (ls.length == 0) return
+        const w = d.w, h = d.h, left = 40, right = 8, top = 8, bottom = 20
+        let t0 = Infinity, t1 = -Infinity, lo = 25, hi = 25
+        for (const l of ls) {
+            for (const p of l.pts) {
+                const t = Date.parse(p.t)
+                t0 = Math.min(t0, t); t1 = Math.max(t1, t); lo = Math.min(lo, p.v); hi = Math.max(hi, p.v)
+            }
+        }
+        lo = Math.floor(lo - 1); hi = Math.ceil(hi + 1)
+        const X = (t: number) => left + ((t - t0) / Math.max(1, t1 - t0)) * (w - left - right)
+        const Y = (v: number) => top + ((hi - v) / (hi - lo)) * (h - top - bottom)
+        d.font = "11px system-ui, sans-serif"
+        d.lineWidth = 1
+        const levels = [({ v: 25, ink: th.textMuted, label: "$25" }), ({ v: 5, ink: th.down, label: "$5" })]
+        for (const { v, ink, label } of levels.filter((x) => x.v >= lo && x.v <= hi)) {
+            d.strokeStyle = ink
+            d.setLineDash([4, 4])
+            d.beginPath(); d.moveTo(left, Y(v)); d.lineTo(w - right, Y(v)); d.stroke()
+            d.fillStyle = ink
+            d.textAlign = "right"; d.textBaseline = "middle"
+            d.fillText(label, left - 6, Y(v))
+        }
+        d.setLineDash([])
+        d.fillStyle = th.textFaint
+        d.fillText("" + hi, left - 6, Y(hi)); d.fillText("" + lo, left - 6, Y(lo))
+        // the leader last, so on top
+        d.lineJoin = "round"
+        for (const l of ls.slice().reverse()) {
+            d.strokeStyle = l.color
+            d.globalAlpha = l.alive ? 1 : 0.35
+            d.lineWidth = l.alive ? 1.6 : 1
+            d.beginPath()
+            l.pts.forEach((p, i) => { if (i == 0) d.moveTo(X(Date.parse(p.t)), Y(p.v)); else d.lineTo(X(Date.parse(p.t)), Y(p.v)) })
+            d.stroke()
+        }
+        d.globalAlpha = 1
+        d.fillStyle = th.textFaint
+        d.textBaseline = "bottom"
+        d.textAlign = "left"; d.fillText(when(new Date(t0).toISOString()), left, h)
+        d.textAlign = "right"; d.fillText(when(new Date(t1).toISOString()), w - right, h)
+        }
+    ]
+
+
+// One arena bot on the leaderboard: place, colour (its chart line), name, genome, equity and PnL.
+// A dead bot is faded and waits for the cut.
+
+class ArenaRow [ width = 100%, padding = [8, 0, 8, 0],
+    stroke = { [Stroke(1, provided("theme").line), null, null, null] },
+    dead: boolean = { :status != "alive" },
+    tone: Color = { :pnlPct < 0 ? provided("theme").down : provided("theme").up },
+    opacity = { classroot.dead ? 0.55 : 1 },
+    layout: SimpleLayout [ axis = x, spacing = 10, align = center ],
+    Text [ width = 22, fontWeight = bold, textColor = { provided("theme").textMuted }, text = { "" + :rank } ],
+    View [ width = 10, height = 10, cornerRadius = 5, fill = { Color.from(:color) } ],
+    View [ flexes = true,
+        layout: SimpleLayout [ axis = y, spacing = 2 ],
+        Text [ width = 100%, fontWeight = semibold, text = { :name + (classroot.dead ? " (мёртв)" : "") } ],
+        Text [ width = 100%, fontSize = 12, textColor = { provided("theme").textMuted },
+            text = { :family + " · " + :coin + " · " + :tf + " · x" + :lev + " · " + :dir + " · сделок " + :trades
+                + (:open != "" ? " · сейчас " + :open : "") } ],
+        Text [ width = 100%, fontSize = 11, textColor = { provided("theme").textFaint },
+            text = { (:parent != "" ? "потомок " + :parent + " · " : "") + "поколение " + :gen + " · " + :genes } ]
+        ],
+    View [
+        layout: SimpleLayout [ axis = y, spacing = 2, align = end ],
+        Text [ fontWeight = semibold, text = { money(:equity) } ],
+        Text [ fontSize = 12, fontWeight = semibold, textColor = { classroot.tone }, text = { signed(:pnlPct) + "%" } ]
+        ]
+    ]
+
+
+// An arena event: births, deaths, mutations, cuts, big wins and losses, a new leader.
+
+class EventRow [ width = 100%, padding = [6, 0, 6, 0],
+    stroke = { [Stroke(1, provided("theme").line), null, null, null] },
+    bad: boolean = { :kind == "died" || :kind == "loss" },
+    good: boolean = { :kind == "win" || :kind == "leader" },
+    ink: Color = { classroot.bad ? provided("theme").down : classroot.good ? provided("theme").up : provided("theme").curve },
+    layout: SimpleLayout [ axis = x, spacing = 10 ],
+    View [ width = 72, cornerRadius = 6, padding = [1, 6, 1, 6], fill = { Color.withAlpha(classroot.ink, 0.16) },
+        Text [ fontSize = 11, fontWeight = semibold, textColor = { classroot.ink }, text = { kindLabel(:kind) } ]
+        ],
+    View [ flexes = true,
+        layout: SimpleLayout [ axis = y, spacing = 2 ],
+        Text [ width = 100%, fontSize = 13, text = { :text } ],
+        Text [ fontSize = 12, textColor = { provided("theme").textMuted }, text = { when(:at) + " UTC" } ]
+        ]
     ]
 
 
@@ -307,6 +433,9 @@ App [ appName = "AI Trader", minWidth = 320,
 
     src: DataSource [ url = "data.json", autoFetch = true, schema = Walt ],
     bots: DataSource [ url = "bots.json", autoFetch = true, schema = Bots ],
+    arena: DataSource [ url = "arena.json", autoFetch = true, schema = Arena ],
+    clock: Time [ tick = minute ],
+    leader: ArenaBot? = { (app.arena.value?.bots ?? [])[0] ?? null },
     tab: string = "agent",
     botTab: string = "",
     botSel: string = { app.botTab != "" ? app.botTab : ((app.bots.value?.bots ?? [])[0]?.name ?? "") },
@@ -330,8 +459,9 @@ App [ appName = "AI Trader", minWidth = 320,
     page: View [ x = center, width = { Math.min(960, parent.contentBox("width")) },
         layout: SimpleLayout [ axis = y, spacing = 12 ],
 
-        TabBar [ width = { app.narrow ? parent.contentBox("width") : 360 }, value = { app.tab },
-            items = { [ ({ id: "agent", label: "Агентский трейдинг" }), ({ id: "bots", label: "Бот-трейдинг" }) ] },
+        TabBar [ width = { app.narrow ? parent.contentBox("width") : 560 }, value = { app.tab },
+            items = { [ ({ id: "agent", label: app.narrow ? "Агент" : "Агентский трейдинг" }), ({ id: "bots", label: app.narrow ? "Боты" : "Бот-трейдинг" }),
+                ({ id: "arena", label: app.narrow ? "Битва" : "Королевская битва" }) ] },
             commit(v: string) { app.tab = v }
             ],
 
@@ -344,6 +474,62 @@ App [ appName = "AI Trader", minWidth = 320,
                 commit(v: string) { app.botTab = v }
                 ],
             BotCard [ datapath = :bots[], visible = { :name == app.botSel } ]
+            ],
+
+        arenaPane: View [ width = 100%, visible = { app.tab == "arena" }, datapath = { app.arena.value },
+            accessibilityRole = tabPanel, accessibilityLabel = "Королевская битва",
+            layout: SimpleLayout [ axis = y, spacing = 12 ],
+            Text [ visible = { app.arena.failed }, textColor = { provided("theme").down }, text = "Could not load arena.json - run export_arena.py" ],
+            Card [ width = 100%,
+                Text [ width = 100%, fontSize = 13, fontWeight = semibold, letterSpacing = 1, textColor = { provided("theme").textMuted },
+                    text = "КОРОЛЕВСКАЯ БИТВА: 16 БОТОВ, ВЫЖИВАЕТ СИЛЬНЕЙШИЙ" ],
+                Text [ fontSize = { app.narrow ? 34 : 44 }, fontWeight = bold, text = { "Поколение " + (app.arena.value?.gen ?? 1) } ],
+                Text [ width = 100%, fontSize = 15, fontWeight = semibold, textColor = { provided("theme").curve },
+                    text = { "До отбора " + left(Date.parse(app.arena.value?.cut ?? "") - app.clock.now) + " (воскресенье, 20:00 Дубай)" } ],
+                Text [ width = 100%, fontSize = 12, textColor = { provided("theme").textMuted },
+                    text = { "Данные на " + when(app.arena.value?.updated ?? "") + " UTC, арена с " + when(app.arena.value?.started ?? "") + " UTC" } ],
+                Text [ width = 100%, fontSize = 13, textColor = { provided("theme").textMuted },
+                    text = "16 ботов торгуют фьючерсами Bybit на живых ценах, бумажно: по 25 USDT, плечо до 5x, комиссии и проскальзывание учтены. У каждого свой геном: стратегия (EMA, RSI, Боллинджер, Дончиан, импульс, MACD, VWAP), монета, таймфрейм, плечо, стопы. Кто потерял 80%, умирает. Каждое воскресенье 4 худших выбывают, их места занимают мутанты 4 лучших. Мартышка входит в сделки наугад: она контрольная, её не отсеивают." ]
+                ],
+            View [ width = 100%,
+                layout: WrappingLayout [ columns = { app.narrow ? 2 : 4 }, spacing = 12, rowSpacing = 12 ],
+                Tile [ flexes = true, label = "Живы", value = { (app.arena.value?.alive ?? 0) + " из " + (app.arena.value?.bots ?? []).length }, note = "мёртвые ждут отбора" ],
+                Tile [ flexes = true, label = "Сделок за 24ч", value = { "" + (app.arena.value?.trades24h ?? 0) },
+                    note = { "всего " + (app.arena.value?.tradesTotal ?? 0) } ],
+                Tile [ flexes = true, label = "Лидер", value = { money(app.leader?.equity ?? 25) }, note = { app.leader?.name ?? "" },
+                    tone = { (app.leader?.pnlPct ?? 0) < 0 ? provided("theme").down : provided("theme").up } ],
+                Tile [ flexes = true, label = "Кладбище", value = { "" + (app.arena.value?.graveyard ?? []).length }, note = "выбывших" ]
+                ],
+            Card [ width = 100%,
+                Text [ fontSize = 13, fontWeight = semibold, text = "Equity всех ботов" ],
+                Text [ visible = { (app.arena.value?.lines ?? []).filter((l) => l.pts.length >= 2).length == 0 }, fontSize = 14,
+                    textColor = { provided("theme").textMuted }, text = "Первые точки появятся через 10-20 минут" ],
+                ArenaChart [ width = 100%, height = { app.narrow ? 220 : 300 }, lines = { app.arena.value?.lines ?? [] } ]
+                ],
+            Card [ width = 100%,
+                Text [ fontSize = 13, fontWeight = semibold, text = "Таблица" ],
+                ArenaRow [ datapath = :bots[] ]
+                ],
+            Card [ width = 100%,
+                Text [ fontSize = 13, fontWeight = semibold, text = "События" ],
+                EventRow [ datapath = :feed[] ]
+                ],
+            Card [ width = 100%,
+                Text [ fontSize = 13, fontWeight = semibold, text = "Кладбище" ],
+                Text [ visible = { (app.arena.value?.graveyard ?? []).length == 0 }, fontSize = 14, textColor = { provided("theme").textMuted },
+                    text = "Пока пусто. Первые выбывшие появятся после отбора." ],
+                View [ datapath = :graveyard[], width = 100%, padding = [6, 0, 6, 0],
+                    stroke = { [Stroke(1, provided("theme").line), null, null, null] },
+                    layout: SimpleLayout [ axis = x, spacing = 10 ],
+                    View [ flexes = true,
+                        layout: SimpleLayout [ axis = y, spacing = 2 ],
+                        Text [ fontWeight = semibold, text = { :name } ],
+                        Text [ width = 100%, fontSize = 12, textColor = { provided("theme").textMuted },
+                            text = { :family + " · " + :coin + " · " + :tf + " · поколение " + :gen + " · прожил " + :days + " дн. · " + :cause } ]
+                        ],
+                    Text [ fontWeight = semibold, textColor = { provided("theme").down }, text = { money(:equity) } ]
+                    ]
+                ]
             ],
 
         agentPane: View [ width = 100%, visible = { app.tab == "agent" },
