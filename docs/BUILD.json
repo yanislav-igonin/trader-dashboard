@@ -5,8 +5,8 @@
     "id": "../../Private/trader-dashboard/app/trader.declare",
     "kind": "file",
     "v": {
-     "hash": "853d0e7497d3ed31",
-     "size": 36789
+     "hash": "ff4677fb83307613",
+     "size": 45826
     }
    },
    {
@@ -141,15 +141,15 @@
     "id": "../../Private/trader-dashboard/app/arena.json",
     "kind": "file",
     "v": {
-     "hash": "a473938163caa00f",
-     "size": 6168
+     "hash": "df1d6e42c5c999c2",
+     "size": 16853
     }
    },
    {
     "id": "../../Private/trader-dashboard/app/bots.json",
     "kind": "file",
     "v": {
-     "hash": "57a85ba4eccd69c3",
+     "hash": "79e983e6d41f29ec",
      "size": 58776
     }
    },
@@ -157,8 +157,16 @@
     "id": "../../Private/trader-dashboard/app/data.json",
     "kind": "file",
     "v": {
-     "hash": "41dbc898984c84c4",
-     "size": 43797
+     "hash": "2e4dcbb60ae31fbd",
+     "size": 43798
+    }
+   },
+   {
+    "id": "../../Private/trader-dashboard/app/pm-arena.json",
+    "kind": "file",
+    "v": {
+     "hash": "eebd6e09b21af730",
+     "size": 6142
     }
    },
    {

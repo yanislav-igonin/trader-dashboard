@@ -10,7 +10,7 @@ row sits where it happened, below the trades made under it.
 `data.json` beside this file is written by `../export.py` from the bot's
 `state.json` and `journal.md`; this program only reads it. Tab two shows the rule-based
 bots (`bots.json`, `../export_bots.py`), tab three the battle royale of evolving paper bots
-(`arena.json`, `../export_arena.py`).
+(`arena.json`, `../export_arena.py`), tab four the same on Polymarket order books (`pm-arena.json`, `../export_pm_arena.py`).
 */
 
 // ── Helpers: formatting, functions of their arguments
@@ -29,7 +29,8 @@ script {
 
     // milliseconds to the arena's next cut as "5д 3ч 12м"
     function kindLabel(k: string): string {
-        const names: Record<string, string> = { born: "рождение", died: "смерть", win: "куш", loss: "минус", gen: "поколение", leader: "лидер" }
+        const names: Record<string, string> = { born: "рождение", died: "смерть", win: "куш", loss: "минус", gen: "поколение", leader: "лидер",
+            fill: "сделка", resolve: "исход", reward: "награда" }
         return names[k] ?? k
     }
 
@@ -86,6 +87,13 @@ schema Grave [ name: string, family: string, coin: string, tf: string, gen: numb
     equity: number, cause: string ]
 schema Arena [ gen: number, cut: string, updated: string, started: string, lastCandle: string, trades24h: number, tradesTotal: number,
     alive: number, bots[]: ArenaBot, lines[]: ArenaLine, feed[]: ArenaEvent, graveyard[]: Grave ]
+// pm-arena.json, from ../export_pm_arena.py (auto-trader bots/pm_arena): paper bots on real Polymarket books
+
+schema PmBot [ rank: number, name: string, family: string, equity: number, pnlPct: number, fills: number, status: string,
+    gen: number, parent: string, genes: string, open: string, rewards: number, color: string ]
+schema PmGrave [ name: string, family: string, gen: number, days: number, equity: number, cause: string ]
+schema PmArena [ gen: number, cut: string, updated: string, started: string, fills24h: number, fillsTotal: number, resolved: number,
+    markets: number, alive: number, rewards: number, bots[]: PmBot, lines[]: ArenaLine, feed[]: ArenaEvent, graveyard[]: PmGrave ]
 schema Walt [ status: string, startEquity: number, lastCheck: string, prices: Prices,
     positions[]: Position, equity[]: Point, trades[]: Trade, changes[]: Change, feed[]: FeedItem ]
 
@@ -266,12 +274,38 @@ class ArenaRow [ width = 100%, padding = [8, 0, 8, 0],
     ]
 
 
+// One Polymarket arena bot: place, colour, name, family and what it holds now, equity, PnL and rewards.
+
+class PmRow [ width = 100%, padding = [8, 0, 8, 0],
+    stroke = { [Stroke(1, provided("theme").line), null, null, null] },
+    dead: boolean = { :status != "alive" },
+    tone: Color = { :pnlPct < 0 ? provided("theme").down : provided("theme").up },
+    opacity = { classroot.dead ? 0.55 : 1 },
+    layout: SimpleLayout [ axis = x, spacing = 10, align = center ],
+    Text [ width = 22, fontWeight = bold, textColor = { provided("theme").textMuted }, text = { "" + :rank } ],
+    View [ width = 10, height = 10, cornerRadius = 5, fill = { Color.from(:color) } ],
+    View [ flexes = true,
+        layout: SimpleLayout [ axis = y, spacing = 2 ],
+        Text [ width = 100%, fontWeight = semibold, text = { :name + (classroot.dead ? " (банкрот)" : "") } ],
+        Text [ width = 100%, fontSize = 12, textColor = { provided("theme").textMuted },
+            text = { :family + " · сделок " + :fills + (:rewards > 0 ? " · награды " + money(:rewards) : "") + (:open != "" ? " · " + :open : "") } ],
+        Text [ width = 100%, fontSize = 11, textColor = { provided("theme").textFaint },
+            text = { (:parent != "" ? "потомок " + :parent + " · " : "") + "поколение " + :gen + " · " + :genes } ]
+        ],
+    View [
+        layout: SimpleLayout [ axis = y, spacing = 2, align = end ],
+        Text [ fontWeight = semibold, text = { money(:equity) } ],
+        Text [ fontSize = 12, fontWeight = semibold, textColor = { classroot.tone }, text = { signed(:pnlPct) + "%" } ]
+        ]
+    ]
+
+
 // An arena event: births, deaths, mutations, cuts, big wins and losses, a new leader.
 
 class EventRow [ width = 100%, padding = [6, 0, 6, 0],
     stroke = { [Stroke(1, provided("theme").line), null, null, null] },
     bad: boolean = { :kind == "died" || :kind == "loss" },
-    good: boolean = { :kind == "win" || :kind == "leader" },
+    good: boolean = { :kind == "win" || :kind == "leader" || :kind == "reward" },
     ink: Color = { classroot.bad ? provided("theme").down : classroot.good ? provided("theme").up : provided("theme").curve },
     layout: SimpleLayout [ axis = x, spacing = 10 ],
     View [ width = 72, cornerRadius = 6, padding = [1, 6, 1, 6], fill = { Color.withAlpha(classroot.ink, 0.16) },
@@ -434,8 +468,10 @@ App [ appName = "AI Trader", minWidth = 320,
     src: DataSource [ url = "data.json", autoFetch = true, schema = Walt ],
     bots: DataSource [ url = "bots.json", autoFetch = true, schema = Bots ],
     arena: DataSource [ url = "arena.json", autoFetch = true, schema = Arena ],
+    pm: DataSource [ url = "pm-arena.json", autoFetch = true, schema = PmArena ],
     clock: Time [ tick = minute ],
     leader: ArenaBot? = { (app.arena.value?.bots ?? [])[0] ?? null },
+    pmLeader: PmBot? = { (app.pm.value?.bots ?? [])[0] ?? null },
     tab: string = "agent",
     botTab: string = "",
     botSel: string = { app.botTab != "" ? app.botTab : ((app.bots.value?.bots ?? [])[0]?.name ?? "") },
@@ -449,7 +485,7 @@ App [ appName = "AI Trader", minWidth = 320,
     equity: number = { app.points.length > 0 ? app.points[app.points.length - 1].v : app.start },
     delta: number = { app.equity - app.start },
     tone: Color = { app.delta < 0 ? provided("theme").down : provided("theme").up },
-    killed: boolean = { app.src.value?.status == "KILLED" },
+    killed: boolean = { app.src.value?.status == "KILLED" || app.src.value?.status == "STOPPED" },
     wins: number = { app.trades.filter((t) => t.pnl > 0).length },
     losses: number = { app.trades.filter((t) => t.pnl < 0).length },
     pnlSum: number = { app.trades.reduce((s, t) => s + t.pnl, 0) },
@@ -459,9 +495,9 @@ App [ appName = "AI Trader", minWidth = 320,
     page: View [ x = center, width = { Math.min(960, parent.contentBox("width")) },
         layout: SimpleLayout [ axis = y, spacing = 12 ],
 
-        TabBar [ width = { app.narrow ? parent.contentBox("width") : 560 }, value = { app.tab },
+        TabBar [ width = { app.narrow ? parent.contentBox("width") : 680 }, value = { app.tab },
             items = { [ ({ id: "agent", label: app.narrow ? "Агент" : "Агентский трейдинг" }), ({ id: "bots", label: app.narrow ? "Боты" : "Бот-трейдинг" }),
-                ({ id: "arena", label: app.narrow ? "Битва" : "Королевская битва" }) ] },
+                ({ id: "arena", label: app.narrow ? "Битва" : "Королевская битва" }), ({ id: "pm", label: app.narrow ? "PM" : "Polymarket" }) ] },
             commit(v: string) { app.tab = v }
             ],
 
@@ -526,6 +562,64 @@ App [ appName = "AI Trader", minWidth = 320,
                         Text [ fontWeight = semibold, text = { :name } ],
                         Text [ width = 100%, fontSize = 12, textColor = { provided("theme").textMuted },
                             text = { :family + " · " + :coin + " · " + :tf + " · поколение " + :gen + " · прожил " + :days + " дн. · " + :cause } ]
+                        ],
+                    Text [ fontWeight = semibold, textColor = { provided("theme").down }, text = { money(:equity) } ]
+                    ]
+                ]
+            ],
+
+        pmPane: View [ width = 100%, visible = { app.tab == "pm" }, datapath = { app.pm.value },
+            accessibilityRole = tabPanel, accessibilityLabel = "Polymarket",
+            layout: SimpleLayout [ axis = y, spacing = 12 ],
+            Text [ visible = { app.pm.failed }, textColor = { provided("theme").down }, text = "Could not load pm-arena.json - run export_pm_arena.py" ],
+            Card [ width = 100%,
+                Text [ width = 100%, fontSize = 13, fontWeight = semibold, letterSpacing = 1, textColor = { provided("theme").textMuted },
+                    text = "POLYMARKET: 16 БОТОВ НА НАСТОЯЩИХ СТАКАНАХ" ],
+                Text [ fontSize = { app.narrow ? 34 : 44 }, fontWeight = bold, text = { "Поколение " + (app.pm.value?.gen ?? 1) } ],
+                Text [ width = 100%, fontSize = 15, fontWeight = semibold, textColor = { provided("theme").curve },
+                    text = { "До отбора " + left(Date.parse(app.pm.value?.cut ?? "") - app.clock.now) + " (воскресенье, 20:00 Дубай)" } ],
+                Text [ width = 100%, fontSize = 12, textColor = { provided("theme").textMuted },
+                    text = { "Данные на " + when(app.pm.value?.updated ?? "") + " UTC, арена с " + when(app.pm.value?.started ?? "") + " UTC, рынков в работе " + (app.pm.value?.markets ?? 0) } ],
+                View [ cornerRadius = 8, padding = [4, 10, 4, 10], fill = { Color.withAlpha(provided("theme").curve, 0.14) },
+                    Text [ fontSize = 13, fontWeight = semibold, textColor = { provided("theme").curve }, text = "Бумажная торговля, настоящие стаканы" ] ],
+                Text [ width = 100%, fontSize = 13, textColor = { provided("theme").textMuted },
+                    text = "Денег и кошелька нет: боты читают живые стаканы и сделки Polymarket и торгуют виртуальными 25 USD. Мейкеры ставят лимитки с двух сторон на рынках с наградами за ликвидность; лимитка встаёт в конец очереди и исполняется, только когда настоящие сделки съели всё, что стояло перед ней. Бондеры покупают почти решённые исходы по 0.90-0.99, neg-risk сканеры ищут корзины дешевле 1 после комиссий. Награды считаются по официальной формуле, выплата раз в сутки от 1 USD. Кто упал до 5 USD, банкрот. Каждое воскресенье 4 худших выбывают, их места занимают мутанты 4 лучших. Мартышка покупает наугад, она контрольная." ]
+                ],
+            View [ width = 100%,
+                layout: WrappingLayout [ columns = { app.narrow ? 2 : 4 }, spacing = 12, rowSpacing = 12 ],
+                Tile [ flexes = true, label = "Живы", value = { (app.pm.value?.alive ?? 0) + " из " + (app.pm.value?.bots ?? []).length }, note = "банкроты ждут отбора" ],
+                Tile [ flexes = true, label = "Сделок за 24ч", value = { "" + (app.pm.value?.fills24h ?? 0) },
+                    note = { "всего " + (app.pm.value?.fillsTotal ?? 0) + ", исходов " + (app.pm.value?.resolved ?? 0) } ],
+                Tile [ flexes = true, label = "Лидер", value = { money(app.pmLeader?.equity ?? 25) }, note = { app.pmLeader?.name ?? "" },
+                    tone = { (app.pmLeader?.pnlPct ?? 0) < 0 ? provided("theme").down : provided("theme").up } ],
+                Tile [ flexes = true, label = "Награды", value = { money(app.pm.value?.rewards ?? 0) }, note = "оценка, все боты" ]
+                ],
+            Card [ width = 100%,
+                Text [ fontSize = 13, fontWeight = semibold, text = "Equity всех ботов (позиции по mid)" ],
+                Text [ visible = { (app.pm.value?.lines ?? []).filter((l) => l.pts.length >= 2).length == 0 }, fontSize = 14,
+                    textColor = { provided("theme").textMuted }, text = "Первые точки появятся через 10-20 минут" ],
+                ArenaChart [ visible = { (app.pm.value?.lines ?? []).filter((l) => l.pts.length >= 2).length > 0 }, width = 100%, height = { app.narrow ? 220 : 300 }, lines = { app.pm.value?.lines ?? [] } ]
+                ],
+            Card [ width = 100%,
+                Text [ fontSize = 13, fontWeight = semibold, text = "Таблица" ],
+                PmRow [ datapath = :bots[] ]
+                ],
+            Card [ width = 100%,
+                Text [ fontSize = 13, fontWeight = semibold, text = "События" ],
+                EventRow [ datapath = :feed[] ]
+                ],
+            Card [ width = 100%,
+                Text [ fontSize = 13, fontWeight = semibold, text = "Кладбище" ],
+                Text [ visible = { (app.pm.value?.graveyard ?? []).length == 0 }, fontSize = 14, textColor = { provided("theme").textMuted },
+                    width = 100%, text = "Пока пусто. Первые выбывшие появятся после отбора." ],
+                View [ datapath = :graveyard[], width = 100%, padding = [6, 0, 6, 0],
+                    stroke = { [Stroke(1, provided("theme").line), null, null, null] },
+                    layout: SimpleLayout [ axis = x, spacing = 10 ],
+                    View [ flexes = true,
+                        layout: SimpleLayout [ axis = y, spacing = 2 ],
+                        Text [ fontWeight = semibold, text = { :name } ],
+                        Text [ width = 100%, fontSize = 12, textColor = { provided("theme").textMuted },
+                            text = { :family + " · поколение " + :gen + " · прожил " + :days + " дн. · " + :cause } ]
                         ],
                     Text [ fontWeight = semibold, textColor = { provided("theme").down }, text = { money(:equity) } ]
                     ]
