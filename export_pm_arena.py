@@ -2,12 +2,12 @@
 """Export the Polymarket paper arena (auto-trader bots/pm_arena, user_data/pm_arena.sqlite) into docs/pm-arena.json
 for the "Polymarket" tab: generation and next cut, leaderboard, equity lines, event feed (fills, resolutions,
 rewards, births, deaths), graveyard. Read-only on the DB. Run: python3 export_pm_arena.py [out] | --check"""
-import json, sqlite3, sys, time
+import json, os, sqlite3, sys, time
 from pathlib import Path
 
 from export_arena import PALETTE, iso, thin
 
-DB = Path.home() / "Documents/Private/auto-trader/user_data/pm_arena.sqlite"
+DB = Path(os.environ.get("PM_ARENA_DB", Path.home() / "Documents/Private/auto-trader/user_data/pm_arena.sqlite"))  # Docker publisher sets it
 OUT = Path(__file__).with_name("docs") / "pm-arena.json"
 START, FEED, GRAVES = 25.0, 150, 100
 FAM_RU = {"mm": "мейкер", "bond": "бондинг", "negrisk": "neg-risk", "monkey": "мартышка"}

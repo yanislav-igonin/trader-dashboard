@@ -2,11 +2,11 @@
 """Export the auto-trader battle royale (bots/arena, user_data/arena.sqlite) into docs/arena.json for the
 "Королевская битва" tab: generation and next cut, leaderboard, downsampled equity lines, event feed, graveyard.
 Read-only on the DB. Run: python3 export_arena.py [out] (default docs/arena.json) | --check (self-check)"""
-import json, sqlite3, sys, time
+import json, os, sqlite3, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
 
-DB = Path.home() / "Documents/Private/auto-trader/user_data/arena.sqlite"
+DB = Path(os.environ.get("ARENA_DB", Path.home() / "Documents/Private/auto-trader/user_data/arena.sqlite"))  # Docker publisher sets it
 OUT = Path(__file__).with_name("docs") / "arena.json"
 START, FEED, GRAVES, POINTS = 25.0, 200, 100, 150
 PALETTE = ["#E6194B", "#3CB44B", "#4363D8", "#F58231", "#911EB4", "#42D4F4", "#F032E6", "#BFEF45",
