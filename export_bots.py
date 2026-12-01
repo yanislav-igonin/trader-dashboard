@@ -11,14 +11,15 @@ from pathlib import Path
 AT = Path.home() / "Documents/Private/auto-trader"
 # one entry per bot; add more exchanges/bots here
 BOTS = [
-    {"name": "bybit-ema", "exchange": "Bybit USDT perp", "mode": "demo", "strategy": "EmaRsiScalp v2: EMA 9/21 cross with the 1h trend (EMA50/200, ADX>20), ATR take profit 2x / stop 1x, maker limits", "start": 25.0, "db": AT / "user_data/tradesv3-ema-demo.sqlite"},
-    {"name": "bybit-bb", "exchange": "Bybit USDT perp", "mode": "demo", "strategy": "BbRsiMaker v2: 1h Bollinger + RSI mean reversion in a range (ADX<20) with the EMA200 trend, exit at the mid, ATR stop", "start": 25.0, "db": AT / "user_data/tradesv3-bb-demo.sqlite"},
-    {"name": "bybit-mm", "exchange": "Bybit USDT perp", "mode": "demo", "strategy": "MarketMaker v1: post-only bid and ask around the mid (LTC/AVAX/NEAR), spread from 0.3% widened by volatility, inventory skew and cap, profit from the spread", "start": 25.0, "db": AT / "user_data/mm-demo.sqlite", "kind": "mm"},
-    {"name": "bybit-trend", "exchange": "Bybit spot", "mode": "demo", "strategy": "TrendDaily v1: daily, long-only, buy a close above the 55-day high, sell below the 20-day low or 3 ATR under the peak, 12 coins without BTC, size by volatility", "start": 100.0, "db": AT / "user_data/tradesv3-trend-demo.sqlite",
+    {"name": "bybit-ema", "exchange": "Bybit USDT perp", "mode": "остановлен", "strategy": "EmaRsiScalp v2: EMA 9/21 cross with the 1h trend (EMA50/200, ADX>20), ATR take profit 2x / stop 1x, maker limits", "start": 25.0, "db": AT / "user_data/tradesv3-ema-demo.sqlite"},
+    {"name": "bybit-bb", "exchange": "Bybit USDT perp", "mode": "остановлен", "strategy": "BbRsiMaker v2: 1h Bollinger + RSI mean reversion in a range (ADX<20) with the EMA200 trend, exit at the mid, ATR stop", "start": 25.0, "db": AT / "user_data/tradesv3-bb-demo.sqlite"},
+    {"name": "bybit-mm", "exchange": "Bybit USDT perp", "mode": "остановлен", "strategy": "MarketMaker v1: post-only bid and ask around the mid (LTC/AVAX/NEAR), spread from 0.3% widened by volatility, inventory skew and cap, profit from the spread", "start": 25.0, "db": AT / "user_data/mm-demo.sqlite", "kind": "mm"},
+    {"name": "bybit-trend", "exchange": "Bybit spot", "mode": "остановлен", "strategy": "TrendDaily v1: daily, long-only, buy a close above the 55-day high, sell below the 20-day low or 3 ATR under the peak, 12 coins without BTC, size by volatility", "start": 100.0, "db": AT / "user_data/tradesv3-trend-demo.sqlite",
      "status": "Капитал 100 USDT (до 8 позиций по 6-12.5 USDT, минимальный ордер 5). Сделки редкие: пара в месяц."},
-    {"name": "bybit-carry", "exchange": "Bybit spot + USDT perp", "mode": "demo", "strategy": "FundingCarry v1: long spot BTC + short BTCUSDT perp 1x, same size, paid the funding; enter at 7d avg funding > 0.01%/8h, exit at <= 0", "start": 200.0, "db": AT / "user_data/carry-demo.sqlite", "kind": "carry",
+    {"name": "bybit-carry", "exchange": "Bybit spot + USDT perp", "mode": "остановлен", "strategy": "FundingCarry v1: long spot BTC + short BTCUSDT perp 1x, same size, paid the funding; enter at 7d avg funding > 0.01%/8h, exit at <= 0", "start": 200.0, "db": AT / "user_data/carry-demo.sqlite", "kind": "carry",
      "status": "Капитал 200 USDT (0.001 BTC на ногу, минимальный шаг)."},
 ]
+RETIRED = "Выбыли. Остановлены 01.12 по решению Яна: скучно, мало сделок."
 CHANGES = AT / "docs/changes.json"  # [{bot, version, at, title, what, why, oos}], one per behaviour change
 OUT = Path(__file__).with_name("docs") / "bots.json"
 RECENT, CURVE = 200, 400  # shortcut: caps instead of paging, move to a backend when trades > 1000 (ticket #222)
@@ -84,22 +85,6 @@ CARRY_SQL = """select 'BTC/USDT' pair, 0 is_short, 0 is_open, entry open_rate, e
   union all select 'BTC/USDT spot+perp', 0, 1, spot_entry, null, null, qty*spot_entry, opened, null, null from pos"""
 
 
-def carry_status(db):
-    """Status line for the carry card from its state table: waiting or in position, and the current 7d funding."""
-    if not db.exists():
-        return ""
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-    try:
-        st = dict(con.execute("select k, v from state"))
-        got = con.execute("select coalesce(sum(amount), 0) from funding where at >= (select opened from pos)").fetchone()[0]
-    finally:
-        con.close()
-    if not st:
-        return ""
-    s = f"Статус: {st['status']}. Funding 7д: {float(st['avg_funding']) * 100:.4f}% за 8ч (порог входа 0.01%), проверено {iso(st['checked'])}."
-    return s + (f" Funding в этой позиции: {got:.4f} USDT." if st["status"] == "в позиции" else "")
-
-
 def read(db, kind=None):
     if not db.exists():
         return []
@@ -151,9 +136,8 @@ if __name__ == "__main__":
         sys.exit()
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else OUT
     changes = json.loads(CHANGES.read_text()) if CHANGES.exists() else []
-    for b in BOTS:
-        if b.get("kind") == "carry":
-            b["status"] += " " + carry_status(b["db"])
-    data = {"bots": [summarize(b, read(b["db"], b.get("kind")), [c for c in changes if c["bot"] == b["name"]]) for b in BOTS]}
+    bots = [summarize(b, read(b["db"], b.get("kind")), [c for c in changes if c["bot"] == b["name"]]) for b in BOTS]
+    total = "; ".join(f"{b['name'].replace('bybit-', '')} {b['pnl']:+.2f} USDT, сделок {b['trades']}" for b in bots)
+    data = {"retired": f"{RETIRED} Итог: {total}.", "bots": bots}
     out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     print(out, sum(b["trades"] for b in data["bots"]), "trades")

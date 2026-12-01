@@ -75,7 +75,7 @@ schema Prices [ BTC: number, ETH: number ]
 schema BotOpen [ pair: string, side: string, entry: number, stake: number, at: string ]
 schema Bot [ name: string, exchange: string, mode: string, strategy: string, status: string, start: number, balance: number, pnl: number,
     trades: number, wins: number, winRate: number, open[]: BotOpen, curve[]: Point, version: number, shown: number, feed[]: FeedItem ]
-schema Bots [ bots[]: Bot ]
+schema Bots [ retired: string, bots[]: Bot ]
 
 // arena.json, from ../export_arena.py (auto-trader bots/arena): the battle royale of evolving paper bots
 
@@ -498,13 +498,16 @@ App [ appName = "AI Trader", minWidth = 320,
 
         TabBar [ width = { app.narrow ? parent.contentBox("width") : 680 }, value = { app.tab },
             items = { [ ({ id: "pm", label: app.narrow ? "PM" : "Polymarket" }), ({ id: "arena", label: "Bybit" }),
-                ({ id: "bots", label: app.narrow ? "Боты" : "Бот-трейдинг" }), ({ id: "agent", label: app.narrow ? "Агент ✝" : "Агент (выбыл)" }) ] },
+                ({ id: "bots", label: app.narrow ? "Боты ✝" : "Боты (выбыли)" }), ({ id: "agent", label: app.narrow ? "Агент ✝" : "Агент (выбыл)" }) ] },
             commit(v: string) { app.tab = v }
             ],
 
         botsPane: View [ width = 100%, visible = { app.tab == "bots" }, datapath = { app.bots.value },
+            opacity = { (app.bots.value?.retired ?? "") != "" ? 0.55 : 1 },
             accessibilityRole = tabPanel, accessibilityLabel = "Бот-трейдинг",
             layout: SimpleLayout [ axis = y, spacing = 12 ],
+            Text [ visible = { (app.bots.value?.retired ?? "") != "" }, width = 100%, fontSize = 14, fontWeight = semibold,
+                textColor = { provided("theme").textMuted }, text = { app.bots.value?.retired ?? "" } ],
             Text [ visible = { app.bots.failed }, textColor = { provided("theme").down }, text = "Could not load bots.json - run export_bots.py" ],
             TabBar [ width = { app.narrow ? parent.contentBox("width") : 480 }, value = { app.botSel },
                 items = { (app.bots.value?.bots ?? []).map((b) => ({ id: b.name, label: b.name.replace("bybit-", "") })) },

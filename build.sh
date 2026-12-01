@@ -8,7 +8,8 @@ python3 export.py --check
 python3 export_bots.py --check
 python3 export_bots.py app/bots.json
 python3 export_arena.py --check
-python3 export_arena.py app/arena.json
+# arena JSONs are published by the auto-trader server; declarec copies app/ into docs/, so carry the live ones over
+cp docs/arena.json docs/pm-arena.json app/
 python3 export.py
 (cd "$DECLARE" && npx declarec "$OLDPWD/app/trader.declare" -o "$OLDPWD/docs")
 echo trader.h0b0.dev > docs/CNAME
