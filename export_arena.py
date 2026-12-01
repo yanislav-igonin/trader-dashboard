@@ -37,11 +37,11 @@ def export(con, now_ms):
         genes = ", ".join(f"{k} {v}" for k, v in g.items() if k not in ("family", "coin", "tf", "lev", "dir"))
         par = " × ".join(names.get(p, "?") for p in (b["parent"], b["parent2"]) if p)
         bots.append({"id": b["id"], "name": b["name"], "family": g["family"], "coin": g["coin"], "tf": g["tf"], "lev": g["lev"],
-                     "dir": g["dir"], "equity": round(eq, 2), "pnlPct": round((eq / START - 1) * 100, 1), "trades": b["trades"],
+                     "dir": g["dir"], "equity": round(eq, 2), "pnlPct": round((eq / (("base" in b.keys() and b["base"]) or START) - 1) * 100, 1), "trades": b["trades"],
                      "wins": b["wins"], "status": b["status"], "gen": b["gen"], "parent": par, "genes": genes,
                      "open": f"{'long' if pos['side'] > 0 else 'short'} {g['coin']} x{g['lev']} с {iso(pos['at'])[11:16]}" if pos else "",
                      "color": PALETTE[i % len(PALETTE)]})
-    bots.sort(key=lambda b: (b["status"] != "alive", -b["equity"]))
+    bots.sort(key=lambda b: (b["status"] != "alive", -b["pnlPct"]))  # rank = return since the last cut, as the arena does
     for i, b in enumerate(bots):
         b["rank"] = i + 1
     lines = [{"name": b["name"], "color": b["color"], "alive": b["status"] == "alive", "pts": thin(curves.get(b["id"], []))} for b in bots]

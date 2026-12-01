@@ -34,11 +34,11 @@ def export(con, now_ms):
         if orders:
             what.append(f"лимиток {len(orders)}")
         bots.append({"id": b["id"], "name": b["name"], "family": FAM_RU.get(g["family"], g["family"]), "equity": round(eq, 2),
-                     "pnlPct": round((eq / START - 1) * 100, 1), "fills": b["fills"] or 0, "status": b["status"], "gen": b["gen"],
+                     "pnlPct": round((eq / (("base" in b.keys() and b["base"]) or START) - 1) * 100, 1), "fills": b["fills"] or 0, "status": b["status"], "gen": b["gen"],
                      "parent": names.get(b["parent"], "") if b["parent"] else "",
                      "genes": ", ".join(f"{k} {v}" for k, v in g.items() if k != "family"), "open": ", ".join(what),
                      "rewards": round((b["rew_day"] or 0) + (b["rew_paid"] or 0), 3), "color": PALETTE[i % len(PALETTE)]})
-    bots.sort(key=lambda b: (b["status"] != "alive", -b["equity"]))
+    bots.sort(key=lambda b: (b["status"] != "alive", -b["pnlPct"]))  # rank = return since the last cut, as the arena does
     for i, b in enumerate(bots):
         b["rank"] = i + 1
         del b["id"]
