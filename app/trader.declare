@@ -87,6 +87,7 @@ schema Grave [ name: string, family: string, coin: string, tf: string, gen: numb
     equity: number, cause: string ]
 schema Arena [ gen: number, cut: string, updated: string, started: string, lastCandle: string, trades24h: number, tradesTotal: number,
     alive: number, bots[]: ArenaBot, lines[]: ArenaLine, feed[]: ArenaEvent, graveyard[]: Grave ]
+
 // pm-arena.json, from ../export_pm_arena.py (auto-trader bots/pm_arena): paper bots on real Polymarket books
 
 schema PmBot [ rank: number, name: string, family: string, equity: number, pnlPct: number, fills: number, status: string,
@@ -472,7 +473,7 @@ App [ appName = "AI Trader", minWidth = 320,
     clock: Time [ tick = minute ],
     leader: ArenaBot? = { (app.arena.value?.bots ?? [])[0] ?? null },
     pmLeader: PmBot? = { (app.pm.value?.bots ?? [])[0] ?? null },
-    tab: string = "agent",
+    tab: string = "pm",
     botTab: string = "",
     botSel: string = { app.botTab != "" ? app.botTab : ((app.bots.value?.bots ?? [])[0]?.name ?? "") },
 
@@ -496,8 +497,8 @@ App [ appName = "AI Trader", minWidth = 320,
         layout: SimpleLayout [ axis = y, spacing = 12 ],
 
         TabBar [ width = { app.narrow ? parent.contentBox("width") : 680 }, value = { app.tab },
-            items = { [ ({ id: "agent", label: app.narrow ? "Агент" : "Агентский трейдинг" }), ({ id: "bots", label: app.narrow ? "Боты" : "Бот-трейдинг" }),
-                ({ id: "arena", label: app.narrow ? "Битва" : "Королевская битва" }), ({ id: "pm", label: app.narrow ? "PM" : "Polymarket" }) ] },
+            items = { [ ({ id: "pm", label: app.narrow ? "PM" : "Polymarket" }), ({ id: "arena", label: app.narrow ? "Битва" : "Королевская битва" }),
+                ({ id: "bots", label: app.narrow ? "Боты" : "Бот-трейдинг" }), ({ id: "agent", label: app.narrow ? "Агент ✝" : "Агент (выбыл)" }) ] },
             commit(v: string) { app.tab = v }
             ],
 
@@ -581,7 +582,8 @@ App [ appName = "AI Trader", minWidth = 320,
                 Text [ width = 100%, fontSize = 12, textColor = { provided("theme").textMuted },
                     text = { "Данные на " + when(app.pm.value?.updated ?? "") + " UTC, арена с " + when(app.pm.value?.started ?? "") + " UTC, рынков в работе " + (app.pm.value?.markets ?? 0) } ],
                 View [ cornerRadius = 8, padding = [4, 10, 4, 10], fill = { Color.withAlpha(provided("theme").curve, 0.14) },
-                    Text [ fontSize = 13, fontWeight = semibold, textColor = { provided("theme").curve }, text = "Бумажная торговля, настоящие стаканы" ] ],
+                    Text [ fontSize = 13, fontWeight = semibold, textColor = { provided("theme").curve }, text = "Бумажная торговля, настоящие стаканы" ]
+                    ],
                 Text [ width = 100%, fontSize = 13, textColor = { provided("theme").textMuted },
                     text = "Денег и кошелька нет: боты читают живые стаканы и сделки Polymarket и торгуют виртуальными 25 USD. Мейкеры ставят лимитки с двух сторон на рынках с наградами за ликвидность; лимитка встаёт в конец очереди и исполняется, только когда настоящие сделки съели всё, что стояло перед ней. Бондеры покупают почти решённые исходы по 0.90-0.99, neg-risk сканеры ищут корзины дешевле 1 после комиссий. Награды считаются по официальной формуле, выплата раз в сутки от 1 USD. Кто упал до 5 USD, банкрот. Каждое воскресенье 4 худших выбывают, их места занимают мутанты 4 лучших. Мартышка покупает наугад, она контрольная." ]
                 ],
@@ -626,9 +628,11 @@ App [ appName = "AI Trader", minWidth = 320,
                 ]
             ],
 
-        agentPane: View [ width = 100%, visible = { app.tab == "agent" },
+        agentPane: View [ width = 100%, visible = { app.tab == "agent" }, opacity = { app.killed ? 0.55 : 1 },
             accessibilityRole = tabPanel, accessibilityLabel = "Агентский трейдинг",
             layout: SimpleLayout [ axis = y, spacing = 12 ],
+            Text [ visible = { app.killed }, width = 100%, fontSize = 14, fontWeight = semibold, textColor = { provided("theme").textMuted },
+                text = "Выбыл. Агент остановлен 30.11 по решению Яна, последние три позиции закрыты вручную по его просьбе." ],
             Text [ visible = { app.src.failed }, textColor = { provided("theme").down },
                 text = "Could not load data.json - run export.py" ],
 

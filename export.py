@@ -13,7 +13,7 @@ OUT = Path(__file__).with_name("app") / "data.json"
 HISTORY = Path(__file__).with_name("history.json")
 LINE = re.compile(r"^- (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) UTC\b")
 EQUITY = re.compile(r"Equity[^0-9\n]{0,25}?(\d+(?:\.\d+)?)")
-WHY = {"stop_loss": "stop loss", "take_profit": "take profit", "close": "closed by the bot", "open": "still open"}
+WHY = {"stop_loss": "stop loss", "take_profit": "take profit", "close": "closed by the bot", "open": "still open", "manual": "closed manually at Yan's request (agent stopped)"}
 
 
 def equity_points(text):

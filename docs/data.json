@@ -1237,6 +1237,45 @@
  ],
  "trades": [
   {
+   "coin": "ETH",
+   "side": "short",
+   "kind": "trend",
+   "version": 6,
+   "entry": 1704.93,
+   "exit": 1652.66,
+   "pnl": 0.62,
+   "at": "2026-11-30T22:45Z",
+   "why": "closed manually at Yan's request (agent stopped)",
+   "thesis": null,
+   "invalidation": null
+  },
+  {
+   "coin": "SOL",
+   "side": "short",
+   "kind": "trend",
+   "version": 8,
+   "entry": 71.06,
+   "exit": 71.671,
+   "pnl": -0.18,
+   "at": "2026-11-30T22:45Z",
+   "why": "closed manually at Yan's request (agent stopped)",
+   "thesis": null,
+   "invalidation": null
+  },
+  {
+   "coin": "BTC",
+   "side": "short",
+   "kind": "trend",
+   "version": 8,
+   "entry": 59995.1,
+   "exit": 58943.5,
+   "pnl": 0.4,
+   "at": "2026-11-30T22:45Z",
+   "why": "closed manually at Yan's request (agent stopped)",
+   "thesis": null,
+   "invalidation": null
+  },
+  {
    "coin": "BTC",
    "side": "short",
    "kind": "trend",
@@ -1720,13 +1759,22 @@
  ],
  "changes": [
   {
+   "version": 9,
+   "at": "2026-11-30T22:40Z",
+   "title": "Агент остановлен",
+   "what": "Ян выключил агентского трейдера: эксперимент медленно сливал. Автоторговля остановлена, три открытых шорта (BTC, ETH, SOL) закрыты по рынку вручную по просьбе Яна, уже не в авторежиме. Итог: 44.58 из 50 USDT (-5.42, -10.8%).",
+   "trades": 0,
+   "wins": 0,
+   "pnl": 0
+  },
+  {
    "version": 8,
    "at": "2026-11-26T13:50Z",
    "title": "Тренд на альтах: топ-6 + лимит риска 7.5%",
    "what": "К BTC и ETH добавлены 6 альтов с наибольшим объёмом на Binance за 30 дней (выбор раз в месяц, сейчас ZEC, SOL, HYPE, XRP, NEAR, BNB). Те же дневные правила, риск 3% на позицию, но все трендовые позиции вместе рискуют не больше 7.5% счёта. Казино-ставка идёт сверху. Акции и металлы по тренду не торгуем: в бэктесте не заработали.",
-   "trades": 1,
-   "wins": 0,
-   "pnl": -3.96
+   "trades": 3,
+   "wins": 1,
+   "pnl": -3.74
   },
   {
    "version": 7,
@@ -1742,9 +1790,9 @@
    "at": "2026-11-26T11:58Z",
    "title": "Гибрид: дневной тренд + казино-ставка",
    "what": "По итогам ресерча и бэктеста за 2 года. Тренд: BTC и ETH по дневным EMA20/EMA50, широкий стоп 3 ATR(4h), без тейка, стоп подтягивается за ценой, риск 3% счёта на сделку. Плюс раз в неделю одна казино-ставка, которую выбирает ИИ: любая ликвидная крипта, риск 10%, тейк минимум 3x стоп. Проверка раз в 4 часа.",
-   "trades": 1,
-   "wins": 0,
-   "pnl": -0.05
+   "trades": 2,
+   "wins": 1,
+   "pnl": 0.57
   },
   {
    "version": 5,
@@ -1794,6 +1842,44 @@
  ],
  "feed": [
   {
+   "type": "change",
+   "version": 9,
+   "at": "2026-11-30T22:40Z",
+   "title": "Агент остановлен",
+   "what": "Ян выключил агентского трейдера: эксперимент медленно сливал. Автоторговля остановлена, три открытых шорта (BTC, ETH, SOL) закрыты по рынку вручную по просьбе Яна, уже не в авторежиме. Итог: 44.58 из 50 USDT (-5.42, -10.8%).",
+   "trades": 0,
+   "wins": 0,
+   "pnl": 0
+  },
+  {
+   "type": "trade",
+   "coin": "SOL",
+   "side": "short",
+   "kind": "trend",
+   "version": 8,
+   "entry": 71.06,
+   "exit": 71.671,
+   "pnl": -0.18,
+   "at": "2026-11-30T22:45Z",
+   "why": "closed manually at Yan's request (agent stopped)",
+   "thesis": null,
+   "invalidation": null
+  },
+  {
+   "type": "trade",
+   "coin": "BTC",
+   "side": "short",
+   "kind": "trend",
+   "version": 8,
+   "entry": 59995.1,
+   "exit": 58943.5,
+   "pnl": 0.4,
+   "at": "2026-11-30T22:45Z",
+   "why": "closed manually at Yan's request (agent stopped)",
+   "thesis": null,
+   "invalidation": null
+  },
+  {
    "type": "trade",
    "coin": "HYPE",
    "side": "short",
@@ -1813,9 +1899,9 @@
    "at": "2026-11-26T13:50Z",
    "title": "Тренд на альтах: топ-6 + лимит риска 7.5%",
    "what": "К BTC и ETH добавлены 6 альтов с наибольшим объёмом на Binance за 30 дней (выбор раз в месяц, сейчас ZEC, SOL, HYPE, XRP, NEAR, BNB). Те же дневные правила, риск 3% на позицию, но все трендовые позиции вместе рискуют не больше 7.5% счёта. Казино-ставка идёт сверху. Акции и металлы по тренду не торгуем: в бэктесте не заработали.",
-   "trades": 1,
-   "wins": 0,
-   "pnl": -3.96
+   "trades": 3,
+   "wins": 1,
+   "pnl": -3.74
   },
   {
    "type": "change",
@@ -1826,6 +1912,20 @@
    "trades": 0,
    "wins": 0,
    "pnl": 0
+  },
+  {
+   "type": "trade",
+   "coin": "ETH",
+   "side": "short",
+   "kind": "trend",
+   "version": 6,
+   "entry": 1704.93,
+   "exit": 1652.66,
+   "pnl": 0.62,
+   "at": "2026-11-30T22:45Z",
+   "why": "closed manually at Yan's request (agent stopped)",
+   "thesis": null,
+   "invalidation": null
   },
   {
    "type": "trade",
@@ -1847,9 +1947,9 @@
    "at": "2026-11-26T11:58Z",
    "title": "Гибрид: дневной тренд + казино-ставка",
    "what": "По итогам ресерча и бэктеста за 2 года. Тренд: BTC и ETH по дневным EMA20/EMA50, широкий стоп 3 ATR(4h), без тейка, стоп подтягивается за ценой, риск 3% счёта на сделку. Плюс раз в неделю одна казино-ставка, которую выбирает ИИ: любая ликвидная крипта, риск 10%, тейк минимум 3x стоп. Проверка раз в 4 часа.",
-   "trades": 1,
-   "wins": 0,
-   "pnl": -0.05
+   "trades": 2,
+   "wins": 1,
+   "pnl": 0.57
   },
   {
    "type": "trade",
