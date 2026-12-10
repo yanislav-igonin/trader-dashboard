@@ -39,6 +39,9 @@ script {
         const m = Math.floor(ms / 60000), d = Math.floor(m / 1440)
         return (d > 0 ? d + "д " : "") + Math.floor((m % 1440) / 60) + "ч " + (m % 60) + "м"
     }
+
+    // the arenas' control bot: "monkey" on Bybit, "мартышка" on Polymarket
+    function isMonkey(family: string): boolean { return family == "monkey" || family == "мартышка" }
     }
 
 // The chosen appearance, kept in the browser between visits
@@ -50,6 +53,11 @@ script [ host = browser ] {
         return v == "light" || v == "dark" ? v : "auto"
     }
     function saveMode(v: string) { localStorage.setItem("walt.theme", v) }
+    function savedOpen(key: string, dflt: boolean): boolean {
+        const v = localStorage.getItem("walt.open." + key)
+        return v == null ? dflt : v == "1"
+    }
+    function saveOpen(key: string, v: boolean) { localStorage.setItem("walt.open." + key, v ? "1" : "0") }
     }
 
 // ── The shape of data.json
@@ -92,6 +100,10 @@ schema Arena [ gen: number, cut: string, updated: string, started: string, lastC
 
 schema PmBot [ rank: number, name: string, family: string, equity: number, pnlPct: number, fills: number, status: string,
     gen: number, parent: string, genes: string, open: string, rewards: number, color: string ]
+
+// what the arena stat cards read; both ArenaBot and PmBot have it
+
+schema Ranked [ name: string, family: string, equity: number, pnlPct: number ]
 schema PmGrave [ name: string, family: string, gen: number, days: number, equity: number, cause: string ]
 schema PmArena [ gen: number, cut: string, updated: string, started: string, fills24h: number, fillsTotal: number, resolved: number,
     markets: number, alive: number, rewards: number, bots[]: PmBot, lines[]: ArenaLine, feed[]: ArenaEvent, graveyard[]: PmGrave ]
@@ -121,7 +133,56 @@ class Tile extends Card [
     tone: Color = { provided("theme").text },
     Text [ fontSize = 12, textColor = { provided("theme").textMuted }, text = { classroot.label } ],
     Text [ fontSize = 22, fontWeight = bold, textColor = { classroot.tone }, text = { classroot.value } ],
-    Text [ fontSize = 12, textColor = { provided("theme").textMuted }, text = { classroot.note } ]
+    Text [ width = 100%, fontSize = 12, textColor = { provided("theme").textMuted }, text = { classroot.note } ]
+    ]
+
+
+// A card section that folds under its header line: chevron, title, count.
+// The open state is kept per `key` in the browser; the header is a 44 px finger target.
+
+class Section extends Card [ width = 100%,
+    label: string = "",
+    count: number = 0,
+    key: string = "",
+    open: boolean = false,
+    onInit() { open = savedOpen(key, open) },
+    padding = { open ? [0, 16, 16, 16] : [0, 16, 0, 16] },
+    defaultPlacement = _body,
+    _line: Control [ width = 100%, height = 44,
+        accessibilityRole = button, accessibilityLabel = { classroot.label }, accessibilityExpanded = { classroot.open },
+        press() { classroot.open = !classroot.open; saveOpen(classroot.key, classroot.open) },
+        layout: SimpleLayout [ axis = x, spacing = 8, align = center ],
+        ChevronIcon [ iconSize = 14, angle = { classroot.open ? 0 : -Math.PI / 2 }, ink = { provided("theme").textMuted } ],
+        Text [ flexes = true, fontSize = 13, fontWeight = semibold, text = { classroot.label } ],
+        Text [ fontSize = 13, textColor = { provided("theme").textMuted }, text = { "" + classroot.count } ]
+        ],
+    _body: View [ width = 100%, visible = { classroot.open },
+        layout: SimpleLayout [ axis = y, spacing = 8 ]
+        ]
+    ]
+
+
+// The four arena figures, the same on both arena tabs. The rank is by return since the last cut.
+
+class ArenaTiles [ width = 100%,
+    bots: Ranked[] = [],
+    deals: number = 0,
+    dealsTotal: number = 0,
+    leader: Ranked? = { bots[0] ?? null },
+    smart: Ranked[] = { bots.filter((b) => !isMonkey(b.family)) },
+    monkey: Ranked? = { bots.find((b) => isMonkey(b.family)) ?? null },
+    avg: number = { smart.length > 0 ? smart.reduce((s, b) => s + b.pnlPct, 0) / smart.length : 0 },
+    layout: WrappingLayout [ columns = { app.narrow ? 2 : 4 }, spacing = 12, rowSpacing = 12 ],
+    Tile [ flexes = true, label = "Сделок за 24ч", value = { "" + classroot.deals }, note = { "всего " + classroot.dealsTotal } ],
+    Tile [ flexes = true, label = "Лидер", value = { signed(classroot.leader?.pnlPct ?? 0) + "%" },
+        note = { (classroot.leader?.name ?? "") + " · " + money(classroot.leader?.equity ?? 25) },
+        tone = { (classroot.leader?.pnlPct ?? 0) < 0 ? provided("theme").down : provided("theme").up } ],
+    Tile [ flexes = true, label = "Арена за период", value = { signed(classroot.avg) + "%" },
+        note = { "в плюсе " + classroot.smart.filter((b) => b.pnlPct > 0).length + " из " + classroot.smart.length },
+        tone = { classroot.avg < 0 ? provided("theme").down : provided("theme").up } ],
+    Tile [ flexes = true, label = "Мартышка", value = { classroot.monkey == null ? "нет" : signed(classroot.monkey?.pnlPct ?? 0) + "%" },
+        note = { "умных выше неё: " + classroot.smart.filter((b) => b.pnlPct > (classroot.monkey?.pnlPct ?? 0)).length + " из " + classroot.smart.length },
+        tone = { (classroot.monkey?.pnlPct ?? 0) < 0 ? provided("theme").down : provided("theme").up } ]
     ]
 
 
@@ -531,31 +592,21 @@ App [ appName = "AI Trader", minWidth = 320,
                 Text [ width = 100%, fontSize = 13, textColor = { provided("theme").textMuted },
                     text = "16 ботов торгуют фьючерсами Bybit на живых ценах, бумажно: по 25 USDT, плечо до 5x, комиссии и проскальзывание учтены. У каждого свой геном: стратегия (EMA, RSI, Боллинджер, Дончиан, импульс, MACD, VWAP), монета, таймфрейм, плечо, стопы. Кто потерял 80%, умирает. Раз в 3 дня 4 худших по доходности за эти 3 дня выбывают, их места занимают мутанты 4 лучших; процент в таблице считается с прошлого отбора, так что все стартуют на равных. Мартышка входит в сделки наугад: она контрольная, её не отсеивают." ]
                 ],
-            View [ width = 100%,
-                layout: WrappingLayout [ columns = { app.narrow ? 2 : 4 }, spacing = 12, rowSpacing = 12 ],
-                Tile [ flexes = true, label = "Живы", value = { (app.arena.value?.alive ?? 0) + " из " + (app.arena.value?.bots ?? []).length }, note = "мёртвые ждут отбора" ],
-                Tile [ flexes = true, label = "Сделок за 24ч", value = { "" + (app.arena.value?.trades24h ?? 0) },
-                    note = { "всего " + (app.arena.value?.tradesTotal ?? 0) } ],
-                Tile [ flexes = true, label = "Лидер", value = { money(app.leader?.equity ?? 25) }, note = { app.leader?.name ?? "" },
-                    tone = { (app.leader?.pnlPct ?? 0) < 0 ? provided("theme").down : provided("theme").up } ],
-                Tile [ flexes = true, label = "Кладбище", value = { "" + (app.arena.value?.graveyard ?? []).length }, note = "выбывших" ]
-                ],
+            ArenaTiles [ bots = { app.arena.value?.bots ?? [] }, deals = { app.arena.value?.trades24h ?? 0 },
+                dealsTotal = { app.arena.value?.tradesTotal ?? 0 } ],
             Card [ width = 100%,
                 Text [ fontSize = 13, fontWeight = semibold, text = "Equity всех ботов" ],
                 Text [ visible = { (app.arena.value?.lines ?? []).filter((l) => l.pts.length >= 2).length == 0 }, fontSize = 14,
                     textColor = { provided("theme").textMuted }, text = "Первые точки появятся через 10-20 минут" ],
                 ArenaChart [ visible = { (app.arena.value?.lines ?? []).filter((l) => l.pts.length >= 2).length > 0 }, width = 100%, height = { app.narrow ? 220 : 300 }, lines = { app.arena.value?.lines ?? [] } ]
                 ],
-            Card [ width = 100%,
-                Text [ fontSize = 13, fontWeight = semibold, text = "Таблица" ],
+            Section [ key = "arena.table", open = true, label = "Таблица", count = { (app.arena.value?.bots ?? []).length },
                 ArenaRow [ datapath = :bots[] ]
                 ],
-            Card [ width = 100%,
-                Text [ fontSize = 13, fontWeight = semibold, text = "События" ],
+            Section [ key = "arena.feed", label = "События", count = { (app.arena.value?.feed ?? []).length },
                 EventRow [ datapath = :feed[] ]
                 ],
-            Card [ width = 100%,
-                Text [ fontSize = 13, fontWeight = semibold, text = "Кладбище" ],
+            Section [ key = "arena.graves", label = "Кладбище", count = { (app.arena.value?.graveyard ?? []).length },
                 Text [ visible = { (app.arena.value?.graveyard ?? []).length == 0 }, fontSize = 14, textColor = { provided("theme").textMuted },
                     width = 100%, text = "Пока пусто. Первые выбывшие появятся после отбора." ],
                 View [ datapath = :graveyard[], width = 100%, padding = [6, 0, 6, 0],
@@ -583,38 +634,29 @@ App [ appName = "AI Trader", minWidth = 320,
                 Text [ width = 100%, fontSize = 15, fontWeight = semibold, textColor = { provided("theme").curve },
                     text = { "До отбора " + left(Date.parse(app.pm.value?.cut ?? "") - app.clock.now) + " (раз в 3 дня, 20:00 Дубай)" } ],
                 Text [ width = 100%, fontSize = 12, textColor = { provided("theme").textMuted },
-                    text = { "Данные на " + when(app.pm.value?.updated ?? "") + " UTC, арена с " + when(app.pm.value?.started ?? "") + " UTC, рынков в работе " + (app.pm.value?.markets ?? 0) } ],
+                    text = { "Данные на " + when(app.pm.value?.updated ?? "") + " UTC, арена с " + when(app.pm.value?.started ?? "") + " UTC, рынков в работе " + (app.pm.value?.markets ?? 0)
+                        + ", награды всего " + money(app.pm.value?.rewards ?? 0) + " (оценка)" } ],
                 View [ cornerRadius = 8, padding = [4, 10, 4, 10], fill = { Color.withAlpha(provided("theme").curve, 0.14) },
                     Text [ fontSize = 13, fontWeight = semibold, textColor = { provided("theme").curve }, text = "Бумажная торговля, настоящие стаканы" ]
                     ],
                 Text [ width = 100%, fontSize = 13, textColor = { provided("theme").textMuted },
                     text = "Денег и кошелька нет: боты читают живые стаканы и сделки Polymarket и торгуют виртуальными 25 USD. Мейкеры ставят лимитки с двух сторон на рынках с наградами за ликвидность; лимитка встаёт в конец очереди и исполняется, только когда настоящие сделки съели всё, что стояло перед ней. Бондеры покупают почти решённые исходы по 0.90-0.99, neg-risk сканеры ищут корзины дешевле 1 после комиссий. Награды считаются по официальной формуле, выплата раз в сутки от 1 USD. Кто упал до 5 USD, банкрот. Раз в 3 дня 4 худших по доходности за эти 3 дня выбывают, их места занимают мутанты 4 лучших; процент в таблице считается с прошлого отбора, так что все стартуют на равных. Мартышка покупает наугад, она контрольная." ]
                 ],
-            View [ width = 100%,
-                layout: WrappingLayout [ columns = { app.narrow ? 2 : 4 }, spacing = 12, rowSpacing = 12 ],
-                Tile [ flexes = true, label = "Живы", value = { (app.pm.value?.alive ?? 0) + " из " + (app.pm.value?.bots ?? []).length }, note = "банкроты ждут отбора" ],
-                Tile [ flexes = true, label = "Сделок за 24ч", value = { "" + (app.pm.value?.fills24h ?? 0) },
-                    note = { "всего " + (app.pm.value?.fillsTotal ?? 0) + ", исходов " + (app.pm.value?.resolved ?? 0) } ],
-                Tile [ flexes = true, label = "Лидер", value = { money(app.pmLeader?.equity ?? 25) }, note = { app.pmLeader?.name ?? "" },
-                    tone = { (app.pmLeader?.pnlPct ?? 0) < 0 ? provided("theme").down : provided("theme").up } ],
-                Tile [ flexes = true, label = "Награды", value = { money(app.pm.value?.rewards ?? 0) }, note = "оценка, все боты" ]
-                ],
+            ArenaTiles [ bots = { app.pm.value?.bots ?? [] }, deals = { app.pm.value?.fills24h ?? 0 },
+                dealsTotal = { app.pm.value?.fillsTotal ?? 0 } ],
             Card [ width = 100%,
                 Text [ fontSize = 13, fontWeight = semibold, text = "Equity всех ботов (позиции по mid)" ],
                 Text [ visible = { (app.pm.value?.lines ?? []).filter((l) => l.pts.length >= 2).length == 0 }, fontSize = 14,
                     textColor = { provided("theme").textMuted }, text = "Первые точки появятся через 10-20 минут" ],
                 ArenaChart [ visible = { (app.pm.value?.lines ?? []).filter((l) => l.pts.length >= 2).length > 0 }, width = 100%, height = { app.narrow ? 220 : 300 }, lines = { app.pm.value?.lines ?? [] } ]
                 ],
-            Card [ width = 100%,
-                Text [ fontSize = 13, fontWeight = semibold, text = "Таблица" ],
+            Section [ key = "pm.table", open = true, label = "Таблица", count = { (app.pm.value?.bots ?? []).length },
                 PmRow [ datapath = :bots[] ]
                 ],
-            Card [ width = 100%,
-                Text [ fontSize = 13, fontWeight = semibold, text = "События" ],
+            Section [ key = "pm.feed", label = "События", count = { (app.pm.value?.feed ?? []).length },
                 EventRow [ datapath = :feed[] ]
                 ],
-            Card [ width = 100%,
-                Text [ fontSize = 13, fontWeight = semibold, text = "Кладбище" ],
+            Section [ key = "pm.graves", label = "Кладбище", count = { (app.pm.value?.graveyard ?? []).length },
                 Text [ visible = { (app.pm.value?.graveyard ?? []).length == 0 }, fontSize = 14, textColor = { provided("theme").textMuted },
                     width = 100%, text = "Пока пусто. Первые выбывшие появятся после отбора." ],
                 View [ datapath = :graveyard[], width = 100%, padding = [6, 0, 6, 0],
