@@ -1,11 +1,11 @@
-# AI Trader: $50 experiment
+# trader.h0b0.dev
 
 Live: https://trader.h0b0.dev
 
-An AI agent trades BTC and ETH perpetuals with $50 on its own and logs every check.
-This is the public dashboard for it, written in [Declare](https://github.com/davidtemkin/declarelang).
+Public dashboard of AI trading bots: two paper arenas (Polymarket and Bybit, 16 bots each, the four worst leave every 3 days),
+the retired rule bots and the finished experiment where an AI agent traded $50.
 
-- `app/trader.declare`: the dashboard source.
-- `export.py`: turns the bot's `state.json` + `journal.md` into `data.json`.
-- `build.sh`: compiles the site into `docs/` with `declarec` (GitHub Pages serves `docs/`).
-- `publish.sh`: refreshes `docs/data.json` and pushes it; the bot runs it after each check.
+- `docs/`: the site, plain HTML, CSS and JS with no build step. GitHub Pages serves it. After changing `app.js` or `style.css` raise `?v=` in `docs/index.html`.
+- `docs/arena.json`, `docs/pm-arena.json`: rewritten every 10 minutes by the auto-trader publisher on the server, never by hand. Exporters: `export_arena.py`, `export_pm_arena.py`.
+- `docs/data.json`, `docs/bots.json`: static history of the retired agent and bots (`export.py`, `export_bots.py`, `publish.sh`).
+- Until 2026-12-28 the site was written in Declare; that version is in git history.

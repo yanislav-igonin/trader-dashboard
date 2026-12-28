@@ -1,8 +1,38 @@
-<!doctype html><meta charset="utf-8"><title>trader</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<style>html,body{margin:0;padding:0;height:100%}</style>
-<div id="host"></div>
-<script type="module">
-  import boot from "./app.01f9b0c6.js";
-  boot({ main: "./trader.declare" });
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>AI Trader: королевская битва ботов</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="16 торговых ботов на арене Polymarket и 16 на Bybit. Раз в 3 дня четверо худших вылетают. Кто ведёт, кто следующий и что они натворили.">
+<link rel="canonical" href="https://trader.h0b0.dev/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="theme-color" content="#F6F8FA">
+<script>
+(function(){var v=null;try{v=localStorage.getItem("walt.theme")}catch(e){}
+var d=v=="dark"||(v!="light"&&matchMedia("(prefers-color-scheme: dark)").matches);
+document.documentElement.dataset.theme=d?"dark":"light";
+document.querySelector("meta[name=theme-color]").content=d?"#0D1117":"#F6F8FA"})()
 </script>
+<link rel="preload" href="/fonts/ssc-cyr.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/ssc-lat.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v=1">
+</head>
+<body>
+<header class="top">
+  <div class="tabs" role="tablist" aria-label="Разделы">
+    <button role="tab" id="t-pm" data-tab="pm" aria-controls="view">Polymarket</button>
+    <button role="tab" id="t-arena" data-tab="arena" aria-controls="view">Bybit</button>
+    <button role="tab" id="t-bots" data-tab="bots" aria-controls="view" aria-label="Боты, выбыли">Боты <svg class="cross" viewBox="0 0 10 14" aria-hidden="true"><path d="M5 1v12M1.5 4.5h7"/></svg></button>
+    <button role="tab" id="t-agent" data-tab="agent" aria-controls="view" aria-label="Агент, выбыл">Агент <svg class="cross" viewBox="0 0 10 14" aria-hidden="true"><path d="M5 1v12M1.5 4.5h7"/></svg></button>
+  </div>
+  <button class="theme" id="theme" type="button" aria-label="Тёмная тема" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg>
+  </button>
+</header>
+<main id="view" role="tabpanel" aria-labelledby="t-pm" tabindex="-1"><h1 class="boot">Королевская битва ботов</h1></main>
+<noscript><p class="msg">Без JavaScript таблица не загрузится.</p></noscript>
+<script src="/app.js?v=1" defer></script>
+</body>
+</html>

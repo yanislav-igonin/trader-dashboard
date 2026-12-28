@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Export walt-trader state.json + journal.md + trades.json + changes.json into data.json for app/trader.declare.
+"""Export walt-trader state.json + journal.md + trades.json + changes.json into docs/data.json for the agent tab.
 Read-only on the sources. trades.json (the Wallet API ledger) is authoritative; history.json is only a fallback
 for when it is missing.
-Run: python3 export.py [out]   (writes app/data.json, or the given path)
+Run: python3 export.py [out]   (writes docs/data.json, or the given path)
      python3 export.py --check (self-check of the parsers, writes nothing)"""
 import json, re, sys
 from pathlib import Path
 
 SRC = Path.home() / "Documents/Private/walt-trader"
-OUT = Path(__file__).with_name("app") / "data.json"
+OUT = Path(__file__).with_name("docs") / "data.json"
 # fallback only: closed trades accumulated from state.json, used when trades.json is missing
 HISTORY = Path(__file__).with_name("history.json")
 LINE = re.compile(r"^- (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) UTC\b")
