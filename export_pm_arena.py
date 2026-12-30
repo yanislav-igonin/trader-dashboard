@@ -38,7 +38,10 @@ def export(con, now_ms):
                      "parent": names.get(b["parent"], "") if b["parent"] else "",
                      "genes": ", ".join(f"{k} {v}" for k, v in g.items() if k != "family"), "open": ", ".join(what),
                      "rewards": round((b["rew_day"] or 0) + (b["rew_paid"] or 0), 3), "color": PALETTE[i % len(PALETTE)]})
-    bots.sort(key=lambda b: (b["status"] != "alive", -b["pnlPct"]))  # rank = return since the last cut, as the arena does
+    holding = {b["id"] for b in roster if json.loads(b["pos"] or "null")}
+    # rank as the arena does: return since the last cut, bots with nothing traded or held this period below the rest
+    active = {r[0] for r in con.execute("select distinct bot from fills where gen = ?", (int(st.get("gen", 1)),))}
+    bots.sort(key=lambda b: (b["status"] != "alive", b["id"] not in active | holding, -b["pnlPct"]))
     for i, b in enumerate(bots):
         b["rank"] = i + 1
         del b["id"]
@@ -69,6 +72,7 @@ def check():
     b["cash"], b["rew_day"] = 30.0, 0.4
     a.snapshot(1_796_000_600_000)
     a.event(1_796_000_600_000, "fill", b["id"], "x")
+    a.record(1_796_000_600_000, b, "taker", None, "buy", 0.5, 5, 0.0)
     a.commit()
     d = export(sqlite3.connect(db), 1_796_000_700_000)
     assert len(d["bots"]) == 16 and d["bots"][0]["equity"] == 30.0 and d["bots"][0]["rank"] == 1 and d["bots"][0]["rewards"] == 0.4, d["bots"][0]

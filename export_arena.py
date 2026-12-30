@@ -41,7 +41,10 @@ def export(con, now_ms):
                      "wins": b["wins"], "status": b["status"], "gen": b["gen"], "parent": par, "genes": genes,
                      "open": f"{'long' if pos['side'] > 0 else 'short'} {g['coin']} x{g['lev']} с {iso(pos['at'])[11:16]}" if pos else "",
                      "color": PALETTE[i % len(PALETTE)]})
-    bots.sort(key=lambda b: (b["status"] != "alive", -b["pnlPct"]))  # rank = return since the last cut, as the arena does
+    holding = {b["id"] for b in roster if json.loads(b["pos"] or "null")}
+    # rank as the arena does: return since the last cut, bots with nothing traded or held this period below the rest
+    active = {r[0] for r in con.execute("select distinct bot from trades where gen = ?", (int(st.get("gen", 1)),))}
+    bots.sort(key=lambda b: (b["status"] != "alive", b["id"] not in active | holding, -b["pnlPct"]))
     for i, b in enumerate(bots):
         b["rank"] = i + 1
     lines = [{"name": b["name"], "color": b["color"], "alive": b["status"] == "alive", "pts": thin(curves.get(b["id"], []))} for b in bots]
@@ -66,27 +69,28 @@ def check():
     con.executescript("""create table bots(id integer primary key, name text, lineage text, parent integer, parent2 integer,
             gen integer, born_at integer, genome text, cash real, pos text, status text, died_at integer, cause text,
             final_eq real, peak real, maxdd real, trades integer, wins integer);
-        create table trades(id integer primary key, exit_at integer);
+        create table trades(id integer primary key, exit_at integer, bot integer, gen integer);
         create table equity(at integer, bot integer, eq real);
         create table events(id integer primary key, at integer, kind text, bot integer, text text);
         create table state(k text primary key, v text);
         insert into state values ('gen', '2'), ('cut', '1796572800000'), ('last_ts', '1796000000000');
-        insert into trades(exit_at) values (1796000000000), (1700000000000);""")
+        insert into trades(exit_at, bot, gen) values (1796000000000, 1, 2), (1700000000000, 1, 1);""")
     g = json.dumps({"family": "ema", "coin": "SOL", "tf": "5m", "lev": 3, "dir": "both", "fast": 5, "slow": 20})
     con.executemany("insert into bots values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
         (1, "Хитрый Ёж", "L1", None, None, 1, 1795900000000, g, 20.0, None, "alive", None, None, None, 25, 0.1, 5, 2),
         (2, "Хитрый Ёж II", "L1", 1, None, 2, 1795900000000, g, 30.0, json.dumps({"side": 1, "at": 1796000000000}), "alive", None, None, None, 30, 0, 3, 3),
         (3, "Злой Крот", "L3", None, None, 1, 1795000000000, g, 4.0, None, "dead", 1795990000000, "ликвидация", 4.0, 25, 0.8, 9, 1),
+        (5, "Ленивый Кот", "L5", None, None, 1, 1795900000000, g, 25.0, None, "alive", None, None, None, 25, 0, 0, 0),
         (4, "Сонный Сом", "L4", None, None, 1, 1795000000000, g, 10.0, None, "gone", 1795086400000, "отбор: 16 место из 16", 10.0, 25, 0.6, 9, 1)])
     con.executemany("insert into equity values (?,?,?)", [(1795900000000 + i * 600_000, 1, 25 - i * 0.01) for i in range(500)] + [(1795990000000, 2, 31.0)])
     con.execute("insert into events(at, kind, bot, text) values (1795990000000, 'died', 3, 'x')")
     d = export(con, 1796000000000)
-    assert [b["name"] for b in d["bots"]] == ["Хитрый Ёж II", "Хитрый Ёж", "Злой Крот"], d["bots"]
-    b0, b1, b2 = d["bots"]
+    assert [b["name"] for b in d["bots"]] == ["Хитрый Ёж II", "Хитрый Ёж", "Ленивый Кот", "Злой Крот"], d["bots"]  # idle 0% below an active loser
+    b0, b1, _, b2 = d["bots"]
     assert (b0["equity"], b0["pnlPct"], b0["parent"], b0["open"][:8], b1["equity"]) == (31.0, 24.0, "Хитрый Ёж", "long SOL", 20.01), d["bots"]
-    assert (b2["rank"], b2["equity"], b2["status"]) == (3, 4.0, "dead") and len(d["lines"][1]["pts"]) <= POINTS + 1
+    assert (b2["rank"], b2["equity"], b2["status"]) == (4, 4.0, "dead") and len(d["lines"][1]["pts"]) <= POINTS + 1
     assert d["lines"][1]["pts"][-1]["v"] == 20.01 and d["graveyard"][0]["days"] == 1.0 and d["trades24h"] == 1, d
-    assert (d["gen"], d["tradesTotal"], d["alive"], d["feed"][0]["kind"]) == (2, 2, 2, "died")
+    assert (d["gen"], d["tradesTotal"], d["alive"], d["feed"][0]["kind"]) == (2, 2, 3, "died")
     print("check ok")
 
 
